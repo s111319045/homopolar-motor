@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D 單極馬達銅線手繪模擬器｜深色極簡互動實驗室</title>
+  <meta name="description" content="深色極簡風格 3D 單極馬達互動模擬器，支援沿中央對稱線手繪自訂 1 mm 銅線形狀，即時生成立體銅管並可 360 度旋轉視角觀察電磁受力與旋轉。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&family=IBM+Plex+Mono:wght@400&family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <div class="app-brand">
+        <h1>3D 單極馬達銅線手繪模擬器</h1>
+        <p>1 mm 裸銅線 / 三號電池（AA 1.5 V）/ 圓柱狀強力釹磁鐵</p>
+      </div>
+      <span class="status-pill status-pill--active" id="topStatusPill" role="status" aria-live="polite">俯視：順時針旋轉</span>
+    </div>
+  </header>
+
+  <main class="studio">
+    <!-- Left: 3D Dark Minimal WebGL Stage -->
+    <section class="stage-card" aria-label="3D 單極馬達互動畫布">
+      <div class="stage-card__top">
+        <div class="btn-row" role="group" aria-label="操作模式與視角">
+          <button class="btn" type="button" id="modeOrbitBtn" aria-pressed="true">3D 視角旋轉</button>
+          <button class="btn" type="button" id="modeDrawBtn" aria-pressed="false">手繪銅線模式</button>
+          <button class="btn" type="button" id="viewTopBtn">俯視轉向</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn--primary" type="button" id="spinToggleBtn">暫停旋轉</button>
+          <button class="btn" type="button" id="clearWireBtn">清除重畫</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap is-spinning" id="canvasWrap">
+        <canvas id="motorCanvas" aria-label="3D 單極馬達手繪銅線與立體旋轉模擬畫布"></canvas>
+      </div>
+
+      <div class="stage-card__caption">
+        <span id="modeHint">3D 視角：滑鼠拖曳可 360° 旋轉鏡頭、滾輪縮放；切換「手繪銅線模式」即可畫出自己的銅線。</span>
+        <span id="symmetryReadout">自動左右對稱：已開啟</span>
+      </div>
+    </section>
+
+    <!-- Right: Minimal Control Panel -->
+    <aside class="panel" aria-label="銅線繪製與物理控制面板">
+      <!-- 1. Drawing Controls -->
+      <section class="panel-section">
+        <h2 class="panel-section__title">銅線手繪與對稱工具</h2>
+        <p class="panel-section__hint">切到「手繪銅線模式」後，只需沿中央虛線畫單側，系統會即時生成左右對稱的 3D 立體銅線。</p>
+        <div class="btn-grid">
+          <button class="btn" type="button" id="symmetryBtn" aria-pressed="true">自動左右對稱：開</button>
+          <button class="btn" type="button" id="undoBtn">復原上一筆</button>
+        </div>
+      </section>
+
+      <!-- 2. Presets -->
+      <section class="panel-section">
+        <h2 class="panel-section__title">經典 3D 銅線造型範本</h2>
+        <div class="btn-grid">
+          <button class="btn" type="button" data-preset="heart">經典圓形</button>
+          <button class="btn" type="button" data-preset="rect">簡約方形</button>
+          <button class="btn" type="button" data-preset="butterfly">蝴蝶翼形</button>
+          <button class="btn" type="button" data-preset="tree">階梯塔形</button>
+        </div>
+      </section>
+
+      <!-- 3. Physics Variables -->
+      <section class="panel-section">
+        <h2 class="panel-section__title">實驗變因與 3D 向量</h2>
+        <div class="btn-grid">
+          <button class="btn" type="button" id="flipMagnetBtn" aria-pressed="false">翻轉磁鐵（N 上）</button>
+          <button class="btn" type="button" id="flipBatteryBtn" aria-pressed="false">反轉電池（+ 上）</button>
+          <button class="btn" type="button" id="magnetCountBtn">磁鐵數量：2 顆</button>
+          <button class="btn" type="button" id="vectorsBtn" aria-pressed="false">顯示 3D 向量（I / B / F）</button>
+        </div>
+      </section>
+
+      <!-- 4. Live Circuit Diagnostics -->
+      <section class="panel-section">
+        <h2 class="panel-section__title">迴路與平衡即時判定</h2>
+        <ul class="check-list">
+          <li>
+            <span>頂端接觸電池正極</span>
+            <span class="check-badge is-ok" id="chkTop">已接觸</span>
+          </li>
+          <li>
+            <span>底端輕觸釹磁鐵側面</span>
+            <span class="check-badge is-ok" id="chkMagnet">已接觸</span>
+          </li>
+          <li>
+            <span>銅線連續導通（無斷路）</span>
+            <span class="check-badge is-ok" id="chkClosed">閉合迴路</span>
+          </li>
+          <li>
+            <span>左右質量對稱平衡</span>
+            <span class="check-badge is-ok" id="chkSym">自動對稱</span>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('motorCanvas');
+      const canvasWrap = document.getElementById('canvasWrap');
+
+      if (!window.THREE) {
+        canvasWrap.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:#94a3b8;font-size:14px;">無法載入 3D 引擎（Three.js），請確認網路連線後重新整理頁面。</div>';
+        return;
+      }
+
+      // ==================== Scene, Camera, Renderer ====================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0d12);
+
+      const camera = new THREE.PerspectiveCamera(38, 4 / 3, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      function resizeRenderer() {
+        const w = canvasWrap.clientWidth || 720;
+        const h = canvasWrap.clientHeight || 540;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      resizeRenderer();
+      window.addEventListener('resize', resizeRenderer);
+
+      // ==================== Studio Lighting (Dark Minimal) ====================
+      scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+      keyLight.position.set(5.5, 7, 6.5);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
+      rimLight.position.set(-6, 3.5, -5);
+      scene.add(rimLight);
+
+      const warmFill = new THREE.PointLight(0xf59e0b, 0.65, 18);
+      warmFill.position.set(2.5, -2, 4.5);
+      scene.add(warmFill);
+
+      // ==================== Geometry Constants (World Units) ====================
+      const BAT_R = 0.68;
+      const BAT_H = 3.2;
+      const BAT_CAP_R = 0.28;
+      const BAT_CAP_H = 0.18;
+      const BAT_BOT_Y = -1.25;
+      const BAT_TOP_Y = BAT_BOT_Y + BAT_H;        // 1.95
+      const BAT_CAP_TOP_Y = BAT_TOP_Y + BAT_CAP_H; // 2.13
+
+      const MAG_R = 0.96;
+      const MAG_SLICE_H = 0.46;
+      const MAG_N_HEX = '#C03221';
+      const MAG_S_HEX = '#3A606E';
+      const magNCapMat = new THREE.MeshStandardMaterial({ color: 0xC03221, metalness: 0.25, roughness: 0.38 });
+      const magSCapMat = new THREE.MeshStandardMaterial({ color: 0x3A606E, metalness: 0.25, roughness: 0.38 });
+
+      function makeMagnetTexture(nOnTop) {
+        // Circumference (2*pi*0.96 = 6.03) / height (0.46) ≈ 13.1 : 1 -> 2048 x 156 gives exact 1:1 text aspect!
+        const c = document.createElement('canvas');
+        c.width = 2048;
+        c.height = 156;
+        const g = c.getContext('2d');
+        const topColor = nOnTop ? MAG_N_HEX : MAG_S_HEX;
+        const botColor = nOnTop ? MAG_S_HEX : MAG_N_HEX;
+        const topLabel = nOnTop ? 'N' : 'S';
+        const botLabel = nOnTop ? 'S' : 'N';
+
+        g.fillStyle = topColor;
+        g.fillRect(0, 0, c.width, c.height / 2);
+        g.fillStyle = botColor;
+        g.fillRect(0, c.height / 2, c.width, c.height / 2);
+
+        // Crisp 1:1 N / S letters on 4 sides, safely away from the x=0 texture seam
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = '700 58px Epilogue, system-ui, sans-serif';
+        g.fillStyle = '#ffffff';
+        [256, 768, 1280, 1792].forEach((cx) => {
+          g.fillText(topLabel, cx, c.height * 0.26);
+          g.fillText(botLabel, cx, c.height * 0.76);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // ==================== Helper: Crisp Text Texture ====================
+      function makeCylinderLabelTexture(bgHex, topBandHex, lines, flipText) {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const g = c.getContext('2d');
+
+        g.fillStyle = bgHex;
+        g.fillRect(0, 0, c.width, c.height);
+
+        if (topBandHex) {
+          g.fillStyle = topBandHex;
+          if (!flipText) {
+            g.fillRect(0, 0, c.width, 132);
+          } else {
+            g.fillRect(0, c.height - 132, c.width, 132);
+          }
+        }
+
+        // Front face of Three.js CylinderGeometry sits around u = 0.25 (x = 256) and back at 0.75
+        [256, 768].forEach((cx) => {
+          g.textAlign = 'center';
+          for (const item of lines) {
+            g.fillStyle = item.color;
+            g.font = item.font;
+            g.fillText(item.text, cx, item.y);
+          }
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // ==================== Materials ====================
+      const copperMat = new THREE.MeshStandardMaterial({
+        color: 0xe28725,
+        metalness: 0.86,
+        roughness: 0.24
+      });
+
+      const nickelMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        metalness: 0.85,
+        roughness: 0.22
+      });
+
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.82,
+        roughness: 0.25
+      });
+
+      // ==================== Static Assembly Group ====================
+      const assemblyGroup = new THREE.Group();
+      scene.add(assemblyGroup);
+
+      // Floor subtle grid ring (minimal reference)
+      const floorRingGeo = new THREE.RingGeometry(1.75, 1.78, 72);
+      const floorRingMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide });
+      const floorRing = new THREE.Mesh(floorRingGeo, floorRingMat);
+      floorRing.rotation.x = -Math.PI / 2;
+      floorRing.position.y = BAT_BOT_Y - 3 * MAG_SLICE_H - 0.1;
+      assemblyGroup.add(floorRing);
+
+      // Battery meshes (separate side & end-cap materials so labels never smear onto top/bottom)
+      const batteryGroup = new THREE.Group();
+      assemblyGroup.add(batteryGroup);
+
+      const batBodyGeo = new THREE.CylinderGeometry(BAT_R, BAT_R, BAT_H, 48, 1, false);
+      const batBodyMat = new THREE.MeshStandardMaterial({ metalness: 0.35, roughness: 0.42 });
+      const batGoldCapMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 });
+      const batSlateCapMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.38 });
+      const batBodyMesh = new THREE.Mesh(batBodyGeo, [batBodyMat, batGoldCapMat, batSlateCapMat]);
+      batBodyMesh.position.y = BAT_BOT_Y + BAT_H / 2;
+      batteryGroup.add(batBodyMesh);
+
+      const batCapGeo = new THREE.CylinderGeometry(BAT_CAP_R, BAT_CAP_R, BAT_CAP_H, 32);
+      const batCapMesh = new THREE.Mesh(batCapGeo, capMat);
+      batCapMesh.position.y = BAT_TOP_Y + BAT_CAP_H / 2;
+      batteryGroup.add(batCapMesh);
+
+      // Magnet group
+      const magnetGroup = new THREE.Group();
+      assemblyGroup.add(magnetGroup);
+
+      // Contact indicator spheres
+      const topDotMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      const topDot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), topDotMat);
+      topDot.position.set(0, BAT_CAP_TOP_Y, 0);
+      assemblyGroup.add(topDot);
+
+      const sideDotMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+      const sideContactGroup = new THREE.Group();
+      scene.add(sideContactGroup);
+      const sideDotL = new THREE.Mesh(new THREE.SphereGeometry(0.095, 18, 18), sideDotMat);
+      const sideDotR = new THREE.Mesh(new THREE.SphereGeometry(0.095, 18, 18), sideDotMat);
+      sideDotL.position.set(-MAG_R, BAT_BOT_Y - MAG_SLICE_H * 0.5, 0);
+      sideDotR.position.set(MAG_R, BAT_BOT_Y - MAG_SLICE_H * 0.5, 0);
+      sideContactGroup.add(sideDotL, sideDotR);
+
+      // Symmetry axis line (dashed vertical line at x = 0, z = 0)
+      const symLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -2.9, 0),
+        new THREE.Vector3(0, 3.0, 0)
+      ]);
+      const symLineMat = new THREE.LineDashedMaterial({
+        color: 0xf59e0b,
+        dashSize: 0.14,
+        gapSize: 0.12,
+        transparent: true,
+        opacity: 0.65
+      });
+      const symLine = new THREE.Line(symLineGeo, symLineMat);
+      symLine.computeLineDistances();
+      scene.add(symLine);
+
+      // Top 3D Rotation Ring Indicator (exact horizontal XZ-plane arc + tangent-aligned arrowhead)
+      const topRingGroup = new THREE.Group();
+      topRingGroup.position.set(0, BAT_CAP_TOP_Y + 0.68, 0);
+      scene.add(topRingGroup);
+
+      const RING_R = 0.95;
+      const RING_START = 0.25 * Math.PI;
+      const RING_END = 1.75 * Math.PI;
+      const ringPts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = RING_START + (RING_END - RING_START) * (i / 48);
+        ringPts.push(new THREE.Vector3(RING_R * Math.cos(a), 0, RING_R * Math.sin(a)));
+      }
+      const ringArcGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts), 48, 0.032, 12, false);
+      const ringArcMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const ringArcMesh = new THREE.Mesh(ringArcGeo, ringArcMat);
+      topRingGroup.add(ringArcMesh);
+
+      const ringHeadGeo = new THREE.ConeGeometry(0.115, 0.30, 16);
+      const ringHeadMesh = new THREE.Mesh(ringHeadGeo, ringArcMat);
+      topRingGroup.add(ringHeadMesh);
+
+      // Rotating Wire Group
+      const wireGroup = new THREE.Group();
+      scene.add(wireGroup);
+
+      // 3D Physics Vectors Group (Current I, Magnetic Field B, Tangential Force F)
+      const vectorGroup = new THREE.Group();
+      vectorGroup.visible = false;
+      scene.add(vectorGroup);
+
+      // ==================== State ====================
+      let mode = 'orbit'; // 'orbit' | 'draw'
+      let autoSymmetry = true;
+      let magnetNUp = true;
+      let batteryPosUp = true;
+      let magnetCount = 2;
+      let showVectors = false;
+      let isSpinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let isDragging = false;
+      let isDrawing = false;
+
+      // Camera spherical coordinates
+      const camState = {
+        yaw: 0.42,
+        pitch: 0.28,
+        radius: 9.2,
+        targetYaw: 0.42,
+        targetPitch: 0.28,
+        targetRadius: 9.2,
+        lookY: 0.25
+      };
+
+      let strokes = [];
+      let currentStroke = null;
+      let circuitStatus = { top: true, magnet: true, symmetric: true, canSpin: true };
+
+      // ==================== Build Battery & Magnets ====================
+      function rebuildBatteryAppearance() {
+        const tex = makeCylinderLabelTexture(
+          '#1e293b',
+          '#d97706',
+          [
+            { text: batteryPosUp ? '+' : '−', y: 86, color: '#ffffff', font: '700 68px Epilogue, sans-serif' },
+            { text: '三號電池', y: 256, color: '#f1f5f9', font: '700 44px Noto Sans TC, sans-serif' },
+            { text: 'AA 1.5V', y: 316, color: '#94a3b8', font: '600 32px Epilogue, sans-serif' },
+            { text: batteryPosUp ? '−' : '+', y: 452, color: '#ffffff', font: '700 68px Epilogue, sans-serif' }
+          ],
+          !batteryPosUp
+        );
+        if (batBodyMat.map) batBodyMat.map.dispose();
+        batBodyMat.map = tex;
+        batBodyMat.needsUpdate = true;
+        batBodyMesh.material = batteryPosUp
+          ? [batBodyMat, batGoldCapMat, batSlateCapMat]
+          : [batBodyMat, batSlateCapMat, batGoldCapMat];
+        batCapMesh.visible = batteryPosUp;
+      }
+
+      function rebuildMagnets() {
+        while (magnetGroup.children.length > 0) {
+          const child = magnetGroup.children.pop();
+          child.geometry.dispose();
+          const sideMat = Array.isArray(child.material) ? child.material[0] : child.material;
+          if (sideMat.map) sideMat.map.dispose();
+          sideMat.dispose();
+        }
+
+        const topCap = magnetNUp ? magNCapMat : magSCapMat;
+        const botCap = magnetNUp ? magSCapMat : magNCapMat;
+
+        for (let i = 0; i < magnetCount; i++) {
+          const cy = BAT_BOT_Y - MAG_SLICE_H * (i + 0.5);
+          const tex = makeMagnetTexture(magnetNUp);
+          const sideMat = new THREE.MeshStandardMaterial({
+            map: tex,
+            metalness: 0.22,
+            roughness: 0.4
+          });
+          const geo = new THREE.CylinderGeometry(MAG_R, MAG_R, MAG_SLICE_H - 0.02, 48);
+          const mesh = new THREE.Mesh(geo, [sideMat, topCap, botCap]);
+          mesh.position.y = cy;
+          magnetGroup.add(mesh);
+        }
+
+        floorRing.position.y = BAT_BOT_Y - magnetCount * MAG_SLICE_H - 0.08;
+      }
+
+      function rebuildVectors() {
+        while (vectorGroup.children.length > 0) {
+          const ch = vectorGroup.children.pop();
+          if (ch.geometry) ch.geometry.dispose();
+        }
+
+        const isCW = magnetNUp === batteryPosUp;
+        const magTopY = BAT_BOT_Y;
+        const magBotY = BAT_BOT_Y - magnetCount * MAG_SLICE_H;
+
+        // 1. 3D Magnetic Field Loops around magnet (4 azimuthal angles)
+        const loopMat = new THREE.LineDashedMaterial({
+          color: 0x38bdf8,
+          dashSize: 0.14,
+          gapSize: 0.1,
+          transparent: true,
+          opacity: 0.65
+        });
+        [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((ang) => {
+          const curve = new THREE.CubicBezierCurve3(
+            new THREE.Vector3(Math.cos(ang) * 0.9, magTopY, Math.sin(ang) * 0.9),
+            new THREE.Vector3(Math.cos(ang) * 2.45, magTopY + 0.65, Math.sin(ang) * 2.45),
+            new THREE.Vector3(Math.cos(ang) * 2.45, magBotY - 0.45, Math.sin(ang) * 2.45),
+            new THREE.Vector3(Math.cos(ang) * 0.9, magBotY, Math.sin(ang) * 0.9)
+          );
+          const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
+          const line = new THREE.Line(geo, loopMat);
+          line.computeLineDistances();
+          vectorGroup.add(line);
+        });
+
+        // 2. Current I Arrows (Emerald, left & right)
+        const iDir = new THREE.Vector3(0, batteryPosUp ? -1 : 1, 0);
+        const iyStart = batteryPosUp ? 0.95 : -0.35;
+        vectorGroup.add(new THREE.ArrowHelper(iDir, new THREE.Vector3(-2.15, iyStart, 0), 1.25, 0x10b981, 0.28, 0.16));
+        vectorGroup.add(new THREE.ArrowHelper(iDir, new THREE.Vector3(2.15, iyStart, 0), 1.25, 0x10b981, 0.28, 0.16));
+
+        // 3. Radial Magnetic Field B Arrows (Sky blue)
+        const bOut = magnetNUp ? 1 : -1;
+        vectorGroup.add(new THREE.ArrowHelper(new THREE.Vector3(bOut, 0, 0), new THREE.Vector3(bOut > 0 ? 1.05 : 2.1, -1.0, 0), 1.0, 0x38bdf8, 0.24, 0.14));
+        vectorGroup.add(new THREE.ArrowHelper(new THREE.Vector3(-bOut, 0, 0), new THREE.Vector3(bOut > 0 ? -1.05 : -2.1, -1.0, 0), 1.0, 0x38bdf8, 0.24, 0.14));
+
+        // 4. Tangential 3D Lorentz Force F Arrows (Orange, front/back!)
+        // Right wire: +Z if CW, -Z if CCW
+        const fRightZ = isCW ? 1 : -1;
+        vectorGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, fRightZ), new THREE.Vector3(1.85, -1.35, 0), 1.25, 0xf97316, 0.3, 0.18));
+        vectorGroup.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -fRightZ), new THREE.Vector3(-1.85, -1.35, 0), 1.25, 0xf97316, 0.3, 0.18));
+
+        // Update top 3D rotation arrowhead position & tangent orientation
+        // In XZ plane viewed from +Y: increasing angle is CW, decreasing angle is CCW
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        if (isCW) {
+          ringHeadMesh.position.set(RING_R * Math.cos(RING_END), 0, RING_R * Math.sin(RING_END));
+          const tangentCW = new THREE.Vector3(-Math.sin(RING_END), 0, Math.cos(RING_END)).normalize();
+          ringHeadMesh.quaternion.setFromUnitVectors(upAxis, tangentCW);
+        } else {
+          ringHeadMesh.position.set(RING_R * Math.cos(RING_START), 0, RING_R * Math.sin(RING_START));
+          const tangentCCW = new THREE.Vector3(Math.sin(RING_START), 0, -Math.cos(RING_START)).normalize();
+          ringHeadMesh.quaternion.setFromUnitVectors(upAxis, tangentCCW);
+        }
+      }
+
+      // ==================== 3D Copper Wire Tube Builder ====================
+      function getRenderedPolylines() {
+        const list = [];
+        for (const s of strokes) {
+          if (s.points.length >= 2) {
+            list.push(s.points);
+            if (s.mirrored) {
+              list.push(s.points.map((p) => ({ x: -p.x, y: p.y })));
+            }
+          }
+        }
+        return list;
+      }
+
+      function rebuildWireMeshes() {
+        while (wireGroup.children.length > 0) {
+          const m = wireGroup.children.pop();
+          m.geometry.dispose();
+        }
+
+        const polylines = getRenderedPolylines();
+        for (const pts of polylines) {
+          const vecs = pts.map((p) => new THREE.Vector3(p.x, p.y, 0));
+          if (vecs.length < 2) continue;
+          const curve = new THREE.CatmullRomCurve3(vecs);
+          const segments = Math.max(16, Math.min(120, vecs.length * 4));
+          const tubeGeo = new THREE.TubeGeometry(curve, segments, 0.068, 12, false);
+          const tubeMesh = new THREE.Mesh(tubeGeo, copperMat);
+          wireGroup.add(tubeMesh);
+
+          // Rounded end caps for realism
+          [vecs[0], vecs[vecs.length - 1]].forEach((endPt) => {
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), copperMat);
+            cap.position.copy(endPt);
+            wireGroup.add(cap);
+          });
+        }
+
+        updateDiagnostics();
+      }
+
+      // ==================== Presets (in 3D World Units) ====================
+      function sampleCubic(p0, p1, p2, p3, steps) {
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const mt = 1 - t;
+          pts.push({
+            x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x,
+            y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y
+          });
+        }
+        return pts;
+      }
+
+      function loadPreset(name) {
+        const topY = BAT_CAP_TOP_Y;
+        const magY = BAT_BOT_Y - MAG_SLICE_H * 0.5;
+        let pts = [];
+
+        if (name === 'heart') {
+          pts = [
+            ...sampleCubic({ x: 0, y: topY }, { x: 0.72, y: topY + 0.16 }, { x: 2.15, y: 1.65 }, { x: 2.05, y: 0.35 }, 20),
+            ...sampleCubic({ x: 2.05, y: 0.35 }, { x: 1.95, y: -0.9 }, { x: 1.65, y: magY }, { x: MAG_R, y: magY }, 18)
+          ];
+        } else if (name === 'rect') {
+          pts = [
+            { x: 0, y: topY },
+            { x: 1.85, y: topY },
+            { x: 1.85, y: magY },
+            { x: MAG_R, y: magY }
+          ];
+        } else if (name === 'butterfly') {
+          pts = [
+            ...sampleCubic({ x: 0, y: topY }, { x: 1.15, y: topY + 0.55 }, { x: 2.55, y: 1.55 }, { x: 1.72, y: 0.25 }, 22),
+            ...sampleCubic({ x: 1.72, y: 0.25 }, { x: 2.4, y: -0.7 }, { x: 1.95, y: magY - 0.15 }, { x: MAG_R, y: magY }, 18)
+          ];
+        } else if (name === 'tree') {
+          pts = [
+            { x: 0, y: topY },
+            { x: 0.95, y: topY },
+            { x: 1.32, y: 1.32 },
+            { x: 0.98, y: 1.22 },
+            { x: 1.82, y: 0.32 },
+            { x: 1.28, y: 0.18 },
+            { x: 2.28, y: -0.78 },
+            { x: 1.55, y: magY },
+            { x: MAG_R, y: magY }
+          ];
+        }
+
+        strokes = [{ points: pts, mirrored: true }];
+        wireGroup.rotation.y = 0;
+        rebuildWireMeshes();
+        if (mode === 'draw') setMode('orbit');
+        isSpinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        updateUI();
+      }
+
+      // ==================== Diagnostics (Strict Continuous Circuit Check) ====================
+      const chkTop = document.getElementById('chkTop');
+      const chkMagnet = document.getElementById('chkMagnet');
+      const chkClosed = document.getElementById('chkClosed');
+      const chkSym = document.getElementById('chkSym');
+
+      function polylinesTouch(ptsA, ptsB, threshold) {
+        for (let i = 0; i < ptsA.length; i++) {
+          const a = ptsA[i];
+          for (let j = 0; j < ptsB.length; j++) {
+            const b = ptsB[j];
+            if (Math.hypot(a.x - b.x, a.y - b.y) <= threshold) return true;
+          }
+        }
+        return false;
+      }
+
+      function updateDiagnostics() {
+        const lines = getRenderedPolylines();
+        const magBottom = BAT_BOT_Y - magnetCount * MAG_SLICE_H;
+        const n = lines.length;
+        const touchesTop = new Array(n).fill(false);
+        const touchesMag = new Array(n).fill(false);
+
+        for (let idx = 0; idx < n; idx++) {
+          for (const p of lines[idx]) {
+            if (Math.hypot(p.x, p.y - BAT_CAP_TOP_Y) <= 0.42) touchesTop[idx] = true;
+            const nearSide = Math.abs(Math.abs(p.x) - MAG_R) <= 0.36 && p.y <= BAT_BOT_Y + 0.14 && p.y >= magBottom - 0.14;
+            if (nearSide) touchesMag[idx] = true;
+          }
+        }
+
+        const topOk = touchesTop.some(Boolean);
+        const magOk = touchesMag.some(Boolean);
+
+        // BFS: verify there is an unbroken continuous wire path from battery top to magnet side
+        let closedCircuit = false;
+        if (topOk && magOk) {
+          const visited = new Array(n).fill(false);
+          const queue = [];
+          for (let i = 0; i < n; i++) {
+            if (touchesTop[i]) {
+              visited[i] = true;
+              queue.push(i);
+            }
+          }
+          while (queue.length > 0) {
+            const cur = queue.shift();
+            if (touchesMag[cur]) {
+              closedCircuit = true;
+              break;
+            }
+            for (let next = 0; next < n; next++) {
+              if (!visited[next] && polylinesTouch(lines[cur], lines[next], 0.28)) {
+                visited[next] = true;
+                queue.push(next);
+              }
+            }
+          }
+        }
+
+        const hasWire = n > 0;
+        const isSym = hasWire && strokes.every((s) => s.mirrored);
+        const canSpin = hasWire && topOk && magOk && closedCircuit;
+
+        circuitStatus = { top: topOk, magnet: magOk, closed: closedCircuit, symmetric: isSym, canSpin };
+        if (!canSpin) isSpinning = false;
+
+        chkTop.textContent = topOk ? '已接觸' : '未接觸正極';
+        chkTop.className = topOk ? 'check-badge is-ok' : 'check-badge';
+        topDotMat.color.setHex(topOk ? 0xf59e0b : 0x64748b);
+
+        chkMagnet.textContent = magOk ? '已接觸' : '未接觸磁鐵';
+        chkMagnet.className = magOk ? 'check-badge is-ok' : 'check-badge';
+        sideDotMat.color.setHex(magOk ? 0x10b981 : 0x64748b);
+
+        chkClosed.textContent = !hasWire ? '尚未繪製' : (closedCircuit ? '閉合迴路' : '斷路（未連通）');
+        chkClosed.className = closedCircuit ? 'check-badge is-ok' : 'check-badge';
+
+        chkSym.textContent = !hasWire ? '尚未繪製' : (isSym ? '自動對稱' : '單側手繪');
+        chkSym.className = isSym ? 'check-badge is-ok' : 'check-badge';
+        topRingGroup.visible = canSpin;
+      }
+
+      // ==================== UI Controls ====================
+      const modeOrbitBtn = document.getElementById('modeOrbitBtn');
+      const modeDrawBtn = document.getElementById('modeDrawBtn');
+      const viewTopBtn = document.getElementById('viewTopBtn');
+      const spinToggleBtn = document.getElementById('spinToggleBtn');
+      const clearWireBtn = document.getElementById('clearWireBtn');
+      const symmetryBtn = document.getElementById('symmetryBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const flipMagnetBtn = document.getElementById('flipMagnetBtn');
+      const flipBatteryBtn = document.getElementById('flipBatteryBtn');
+      const magnetCountBtn = document.getElementById('magnetCountBtn');
+      const vectorsBtn = document.getElementById('vectorsBtn');
+      const topStatusPill = document.getElementById('topStatusPill');
+      const modeHint = document.getElementById('modeHint');
+      const symmetryReadout = document.getElementById('symmetryReadout');
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        if (mode === 'draw') {
+          camState.targetYaw = 0;
+          camState.targetPitch = 0;
+          camState.targetRadius = 8.8;
+          isSpinning = false;
+          wireGroup.rotation.y = 0;
+          symLineMat.opacity = 0.85;
+        } else {
+          camState.targetYaw = 0.42;
+          camState.targetPitch = 0.28;
+          camState.targetRadius = 9.2;
+          symLineMat.opacity = 0.22;
+        }
+        updateUI();
+      }
+
+      function updateUI() {
+        const isCW = magnetNUp === batteryPosUp;
+        if (!circuitStatus.canSpin) {
+          topStatusPill.textContent = strokes.length === 0 ? '請切至手繪模式畫出銅線' : '未閉合迴路（請連通正極與磁鐵側面）';
+          topStatusPill.className = 'status-pill';
+        } else if (!isSpinning) {
+          topStatusPill.textContent = '已暫停（' + (isCW ? '俯視順時針' : '俯視逆時針') + '）';
+          topStatusPill.className = 'status-pill';
+        } else {
+          topStatusPill.textContent = (isCW ? '俯視：順時針旋轉' : '俯視：逆時針旋轉') + '（' + magnetCount + ' 顆磁鐵）';
+          topStatusPill.className = 'status-pill status-pill--active';
+        }
+
+        modeOrbitBtn.setAttribute('aria-pressed', mode === 'orbit' ? 'true' : 'false');
+        modeDrawBtn.setAttribute('aria-pressed', mode === 'draw' ? 'true' : 'false');
+        canvasWrap.classList.toggle('is-spinning', mode === 'orbit');
+
+        modeHint.textContent = mode === 'draw'
+          ? '手繪模式：從電池正極往左或右畫到磁鐵側面，系統會沿中央對稱線即時生成 3D 對稱銅線。'
+          : '3D 視角：滑鼠拖曳可 360° 旋轉鏡頭、滾輪縮放；切到「手繪銅線模式」即可畫自己的形狀。';
+
+        spinToggleBtn.textContent = isSpinning ? '暫停旋轉' : '啟動旋轉';
+        spinToggleBtn.disabled = !circuitStatus.canSpin;
+
+        symmetryBtn.textContent = autoSymmetry ? '自動左右對稱：開' : '自動左右對稱：關';
+        symmetryBtn.setAttribute('aria-pressed', autoSymmetry ? 'true' : 'false');
+        symmetryReadout.textContent = autoSymmetry ? '自動左右對稱：已開啟' : '自動左右對稱：單側自由繪製';
+
+        flipMagnetBtn.textContent = magnetNUp ? '翻轉磁鐵（N 上）' : '翻轉磁鐵（S 上）';
+        flipMagnetBtn.setAttribute('aria-pressed', magnetNUp ? 'false' : 'true');
+
+        flipBatteryBtn.textContent = batteryPosUp ? '反轉電池（+ 上）' : '反轉電池（− 上）';
+        flipBatteryBtn.setAttribute('aria-pressed', batteryPosUp ? 'false' : 'true');
+
+        magnetCountBtn.textContent = '磁鐵數量：' + magnetCount + ' 顆';
+        vectorsBtn.setAttribute('aria-pressed', showVectors ? 'true' : 'false');
+        undoBtn.disabled = strokes.length === 0;
+      }
+
+      // ==================== Pointer Handling (Orbit + 3D Plane Drawing) ====================
+      const raycaster = new THREE.Raycaster();
+      const drawPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      let lastPointer = { x: 0, y: 0 };
+
+      function screenToDrawPlane(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((evt.clientX - rect.left) / rect.width) * 2 - 1,
+          -((evt.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hit = new THREE.Vector3();
+        raycaster.ray.intersectPlane(drawPlane, hit);
+
+        // Gentle magnetic snap to top battery pivot and magnet side edge
+        if (Math.hypot(hit.x, hit.y - BAT_CAP_TOP_Y) < 0.35) {
+          hit.x = 0;
+          hit.y = BAT_CAP_TOP_Y;
+        }
+        const magBottom = BAT_BOT_Y - magnetCount * MAG_SLICE_H;
+        if (hit.y <= BAT_BOT_Y + 0.12 && hit.y >= magBottom - 0.12) {
+          if (Math.abs(hit.x - MAG_R) < 0.32) hit.x = MAG_R;
+          if (Math.abs(hit.x + MAG_R) < 0.32) hit.x = -MAG_R;
+        }
+        // Prevent freehand wire from clipping inside the 3D battery body
+        if (hit.y < BAT_TOP_Y + 0.04 && hit.y > BAT_BOT_Y + 0.04 && Math.abs(hit.x) < BAT_R + 0.12) {
+          hit.x = (hit.x >= 0 ? 1 : -1) * (BAT_R + 0.12);
+        }
+        return { x: hit.x, y: hit.y };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        lastPointer = { x: e.clientX, y: e.clientY };
+
+        if (mode === 'draw') {
+          if (strokes.length === 1 && !isDrawing && circuitStatus.canSpin && wireGroup.rotation.y === 0) {
+            // Keep allowing multi-stroke unless user clears, or start fresh if drawing from scratch
+          }
+          isDrawing = true;
+          isSpinning = false;
+          wireGroup.rotation.y = 0;
+          const pt = screenToDrawPlane(e);
+          currentStroke = { points: [pt], mirrored: autoSymmetry };
+          strokes.push(currentStroke);
+          rebuildWireMeshes();
+          updateUI();
+        } else {
+          isDragging = true;
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (mode === 'draw' && isDrawing && currentStroke) {
+          const pt = screenToDrawPlane(e);
+          const last = currentStroke.points[currentStroke.points.length - 1];
+          if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.08) {
+            currentStroke.points.push(pt);
+            rebuildWireMeshes();
+          }
+        } else if (mode === 'orbit' && isDragging) {
+          const dx = e.clientX - lastPointer.x;
+          const dy = e.clientY - lastPointer.y;
+          lastPointer = { x: e.clientX, y: e.clientY };
+          camState.targetYaw -= dx * 0.008;
+          camState.targetPitch = Math.max(-1.25, Math.min(1.42, camState.targetPitch + dy * 0.008));
+        }
+      });
+
+      function endPointer() {
+        if (isDrawing) {
+          isDrawing = false;
+          currentStroke = null;
+          rebuildWireMeshes();
+          if (circuitStatus.canSpin) {
+            setMode('orbit');
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              isSpinning = true;
+            }
+          }
+          updateUI();
+        }
+        isDragging = false;
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.targetRadius = Math.max(5.4, Math.min(14.5, camState.targetRadius + e.deltaY * 0.005));
+      }, { passive: false });
+
+      // ==================== Button Listeners ====================
+      modeOrbitBtn.addEventListener('click', () => setMode('orbit'));
+      modeDrawBtn.addEventListener('click', () => {
+        strokes = [];
+        isSpinning = false;
+        wireGroup.rotation.y = 0;
+        rebuildWireMeshes();
+        setMode('draw');
+      });
+      viewTopBtn.addEventListener('click', () => {
+        mode = 'orbit';
+        camState.targetYaw = 0;
+        camState.targetPitch = 1.38;
+        camState.targetRadius = 9.0;
+        symLineMat.opacity = 0.2;
+        updateUI();
+      });
+
+      spinToggleBtn.addEventListener('click', () => {
+        if (!circuitStatus.canSpin) return;
+        isSpinning = !isSpinning;
+        if (isSpinning && mode === 'draw') setMode('orbit');
+        updateUI();
+      });
+
+      clearWireBtn.addEventListener('click', () => {
+        strokes = [];
+        isSpinning = false;
+        wireGroup.rotation.y = 0;
+        rebuildWireMeshes();
+        setMode('draw');
+      });
+
+      symmetryBtn.addEventListener('click', () => {
+        autoSymmetry = !autoSymmetry;
+        updateUI();
+      });
+
+      undoBtn.addEventListener('click', () => {
+        strokes.pop();
+        if (strokes.length === 0) isSpinning = false;
+        rebuildWireMeshes();
+        updateUI();
+      });
+
+      flipMagnetBtn.addEventListener('click', () => {
+        magnetNUp = !magnetNUp;
+        rebuildMagnets();
+        rebuildVectors();
+        updateUI();
+      });
+
+      flipBatteryBtn.addEventListener('click', () => {
+        batteryPosUp = !batteryPosUp;
+        rebuildBatteryAppearance();
+        rebuildVectors();
+        updateUI();
+      });
+
+      magnetCountBtn.addEventListener('click', () => {
+        magnetCount = (magnetCount % 3) + 1;
+        rebuildMagnets();
+        rebuildVectors();
+        updateDiagnostics();
+        updateUI();
+      });
+
+      vectorsBtn.addEventListener('click', () => {
+        showVectors = !showVectors;
+        vectorGroup.visible = showVectors;
+        updateUI();
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+      });
+
+      // ==================== Animation Loop ====================
+      let lastTime = performance.now();
+      function animate(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        // Smooth camera damping
+        const lerp = 1 - Math.exp(-8 * dt);
+        camState.yaw += (camState.targetYaw - camState.yaw) * lerp;
+        camState.pitch += (camState.targetPitch - camState.pitch) * lerp;
+        camState.radius += (camState.targetRadius - camState.radius) * lerp;
+
+        const cosP = Math.cos(camState.pitch);
+        camera.position.set(
+          camState.radius * cosP * Math.sin(camState.yaw),
+          camState.lookY + camState.radius * Math.sin(camState.pitch),
+          camState.radius * cosP * Math.cos(camState.yaw)
+        );
+        camera.lookAt(0, camState.lookY, 0);
+
+        // Physics rotation (clockwise viewed from +Y = negative rotation.y)
+        if (isSpinning && circuitStatus.canSpin && !isDrawing) {
+          const isCW = magnetNUp === batteryPosUp;
+          const dir = isCW ? -1 : 1;
+          const speedMap = { 1: 1.8, 2: 3.1, 3: 4.8 };
+          wireGroup.rotation.y += dir * speedMap[magnetCount] * dt;
+          topRingGroup.rotation.y += dir * 1.4 * dt;
+        }
+        sideContactGroup.rotation.y = wireGroup.rotation.y;
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      // Initialize
+      rebuildBatteryAppearance();
+      rebuildMagnets();
+      rebuildVectors();
+      loadPreset('heart');
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

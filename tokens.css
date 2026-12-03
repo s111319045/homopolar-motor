@@ -1,0 +1,55 @@
+/* Dark Minimal Tokens for Homopolar Motor Wire Drawing Simulator */
+:root {
+  /* Deep dark minimal surfaces (OKLCH) */
+  --color-paper: oklch(13% 0.008 260);
+  --color-paper-2: oklch(17% 0.01 260);
+  --color-paper-3: oklch(22% 0.012 260);
+  --color-ink: oklch(95% 0.006 260);
+  --color-ink-2: oklch(78% 0.01 260);
+  --color-muted: oklch(58% 0.012 260);
+  --color-rule: oklch(27% 0.012 260);
+  --color-rule-2: oklch(22% 0.01 260);
+
+  /* Signal accents: Copper amber + Emerald current + Sky field */
+  --color-accent: oklch(72% 0.16 62);
+  --color-accent-ink: oklch(14% 0.01 60);
+  --color-accent-soft: oklch(26% 0.05 62);
+  --color-accent-soft-ink: oklch(86% 0.12 68);
+  --color-current: oklch(72% 0.15 162);
+  --color-field: oklch(72% 0.12 232);
+  --color-focus: oklch(76% 0.15 65);
+
+  /* Typography */
+  --font-display: "Epilogue", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
+  --display-weight: 700;
+  --tracking-display: -0.03em;
+
+  /* Sizes */
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.96rem;
+  --text-title: 1.25rem;
+  --text-section: 1.75rem;
+
+  /* Spacing scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Radii & Motion */
+  --radius-card: 16px;
+  --radius-input: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --container: 1240px;
+  --gutter: clamp(16px, 3vw, 32px);
+}
