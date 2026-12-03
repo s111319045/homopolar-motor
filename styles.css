@@ -1,5 +1,5 @@
-/* Hallmark · v2.0.0 · shape: App Screen · theme: dark-minimal · deal: manual · genre: modern-minimal · posture: restrained · nav: compact-bar · footer: none · job: try · imagery: 3D WebGL homopolar motor · signature: symmetric freehand 3D copper wire drawer with live magnetic circuit diagnostics */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, fitting 5 stage controls and 2-column panels onto 375px phones without wrapping; solved with short single-line labels, 3+2 mobile toolbar grid, 1:1 mobile canvas, coarse-pointer 48px hit targets, and hairline diagnostic rows */
+/* Hallmark · v2.0.0 · shape: App Screen · theme: dark-minimal · deal: manual · genre: modern-minimal · posture: restrained · nav: compact-bar · footer: none · job: try · imagery: 3D WebGL homopolar motor · signature: fixed 100dvh mobile split with live 3D canvas above 3-tab control dock */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, keeping mobile controls within thumb reach while the 3D motor stays continuously visible; solved with 100dvh zero-scroll mobile app layout, 60%+ canvas stage, compact 4-button quick bar, and 3-tab 2x2 bottom dock */
 @import "./tokens.css";
 @import "./base.css";
 
@@ -7,6 +7,7 @@
   border-bottom: var(--rule-hair) solid var(--color-rule);
   background-color: var(--color-paper);
   padding: var(--space-sm) max(var(--gutter), env(safe-area-inset-left));
+  flex-shrink: 0;
 }
 
 .app-header__inner {
@@ -56,7 +57,7 @@
   color: var(--color-accent-soft-ink);
 }
 
-/* Main workspace */
+/* Main workspace (Desktop: 2 columns) */
 .studio {
   flex: 1;
   width: 100%;
@@ -122,6 +123,17 @@
   font-size: var(--text-xs);
   color: var(--color-muted);
   padding-top: var(--space-2xs);
+}
+
+/* Compact inline diagnostics bar (shown on mobile only) */
+.mobile-diag {
+  display: none;
+}
+
+/* Mobile 3-tab dock bar (hidden on desktop) */
+.mobile-tabs,
+.mobile-only {
+  display: none;
 }
 
 /* Side Control Panel */
@@ -220,7 +232,7 @@
   color: var(--color-accent-soft-ink);
 }
 
-/* Hairline Diagnostics List (no nested cards) */
+/* Hairline Diagnostics List (Desktop) */
 .check-list {
   list-style: none;
   margin: 0;
@@ -256,63 +268,165 @@
   font-weight: 600;
 }
 
-/* Coarse pointer (phones & tablets): 48px touch targets */
-@media (pointer: coarse) {
-  .btn {
-    min-height: 48px;
-  }
-}
-
-/* Tablet & below (< 60rem) */
+/* ==================== Mobile / Tablet Fixed 100dvh App Layout (<= 60rem) ==================== */
 @media (max-width: 60rem) {
-  .studio {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: var(--space-md);
-    gap: var(--space-md);
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
   }
-}
 
-/* Phone (< 40rem) */
-@media (max-width: 40rem) {
+  .app-header {
+    padding: var(--space-xs) max(var(--space-sm), env(safe-area-inset-left));
+  }
+
+  .app-header__inner {
+    flex-wrap: nowrap;
+    gap: var(--space-xs);
+  }
+
   .app-brand p {
     display: none;
   }
 
   .app-brand h1 {
-    font-size: 1.05rem;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .stage-card {
-    padding: var(--space-sm);
+  .status-pill {
+    font-size: 11px;
+    padding: 3px var(--space-xs);
+    flex-shrink: 0;
   }
 
-  .stage-card__top {
+  .studio {
+    flex: 1;
+    min-height: 0;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
+    padding: var(--space-xs) max(var(--space-sm), env(safe-area-inset-left)) max(var(--space-xs), env(safe-area-inset-bottom));
     gap: var(--space-xs);
   }
 
-  .stage-card__top .btn-row:first-child {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Upper half: Flexible 3D canvas that ALWAYS stays in view */
+  .stage-card {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: var(--space-xs);
+    gap: var(--space-xs);
   }
 
-  .stage-card__top .btn-row:last-child {
+  .stage-card__top {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-bottom: var(--space-xs);
+    gap: var(--space-2xs);
+  }
+
+  .stage-card__top .btn-row {
+    display: contents;
+  }
+
+  /* Hide desktop-only俯視 button from top bar (it's in Tab 3 on mobile) */
+  #viewTopBtn {
+    display: none;
+  }
+
+  .mobile-only {
+    display: inline-flex;
   }
 
   .canvas-wrap {
-    aspect-ratio: 1 / 1;
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
   }
 
   .stage-card__caption {
-    flex-direction: column;
-    align-items: flex-start;
+    display: none;
+  }
+
+  .mobile-diag {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    font-size: 11px;
+    color: var(--color-muted);
+    padding-inline: var(--space-2xs);
+    flex-shrink: 0;
+  }
+
+  .mobile-diag span.is-ok {
+    color: var(--color-current);
+    font-weight: 600;
+  }
+
+  /* Lower half: Compact 3-tab control dock (zero scrolling) */
+  .panel {
+    flex-shrink: 0;
+    background-color: var(--color-paper-2);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    padding: var(--space-xs);
+    gap: var(--space-xs);
+  }
+
+  .mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2xs);
+    padding-bottom: var(--space-xs);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .mobile-tab {
+    min-height: 36px;
+    border: var(--rule-hair) solid transparent;
+    border-radius: var(--radius-input);
+    background-color: transparent;
+    color: var(--color-muted);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+  }
+
+  .mobile-tab[aria-selected="true"] {
+    background-color: var(--color-paper);
+    border-color: var(--color-accent);
+    color: var(--color-accent-soft-ink);
+  }
+
+  .panel-section {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: var(--space-xs);
+  }
+
+  .panel-section__title,
+  .panel-section__hint {
+    display: none;
+  }
+
+  /* Only show active tab panel on mobile; hide diagnostics card (shown inline under canvas) */
+  .panel-section[data-mpanel]:not(.is-mactive),
+  .panel-section[data-mpanel="diag"] {
+    display: none;
   }
 
   .btn {
+    min-height: 44px;
     font-size: var(--text-xs);
     padding: 0 var(--space-xs);
+  }
+
+  .stage-card__top .btn {
+    min-height: 38px;
   }
 }

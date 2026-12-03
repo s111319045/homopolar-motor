@@ -41,6 +41,12 @@
         <canvas id="motorCanvas" aria-label="3D 單極馬達手繪銅線與立體旋轉模擬畫布"></canvas>
       </div>
 
+      <div class="mobile-diag" aria-live="polite">
+        <span id="mChkTop" class="is-ok">正極 ✓</span>
+        <span id="mChkMag" class="is-ok">磁鐵 ✓</span>
+        <span id="mChkClosed" class="is-ok">閉合迴路 ✓</span>
+      </div>
+
       <div class="stage-card__caption">
         <span id="modeHint">拖曳可 360° 旋轉視角、雙指或滾輪縮放；切到「手繪銅線」即可畫出自己的形狀</span>
         <span id="symmetryReadout">對稱：開啟</span>
@@ -49,18 +55,26 @@
 
     <!-- Right: Minimal Control Panel -->
     <aside class="panel" aria-label="銅線繪製與物理控制面板">
+      <div class="mobile-tabs" role="tablist" aria-label="手機控制分頁">
+        <button class="mobile-tab" type="button" role="tab" data-mtab="physics" aria-selected="true">變因</button>
+        <button class="mobile-tab" type="button" role="tab" data-mtab="presets" aria-selected="false">造型</button>
+        <button class="mobile-tab" type="button" role="tab" data-mtab="draw" aria-selected="false">手繪</button>
+      </div>
+
       <!-- 1. Drawing Controls -->
-      <section class="panel-section">
+      <section class="panel-section" data-mpanel="draw">
         <h2 class="panel-section__title">手繪與對稱</h2>
         <p class="panel-section__hint">切到「手繪銅線」後沿中央虛線畫單側，系統即時鏡像生成 3D 銅線。</p>
         <div class="btn-grid">
           <button class="btn" type="button" id="symmetryBtn" aria-pressed="true">對稱：開</button>
           <button class="btn" type="button" id="undoBtn">復原</button>
+          <button class="btn mobile-only" type="button" id="viewTopBtnMobile">俯視角度</button>
+          <button class="btn mobile-only" type="button" id="resetViewBtnMobile">重設視角</button>
         </div>
       </section>
 
       <!-- 2. Presets -->
-      <section class="panel-section">
+      <section class="panel-section" data-mpanel="presets">
         <h2 class="panel-section__title">銅線造型範本</h2>
         <div class="btn-grid">
           <button class="btn" type="button" data-preset="heart">經典圓形</button>
@@ -71,7 +85,7 @@
       </section>
 
       <!-- 3. Physics Variables -->
-      <section class="panel-section">
+      <section class="panel-section is-mactive" data-mpanel="physics">
         <h2 class="panel-section__title">變因與 3D 向量</h2>
         <div class="btn-grid">
           <button class="btn" type="button" id="flipMagnetBtn" aria-pressed="false">磁鐵：N 上</button>
@@ -82,7 +96,7 @@
       </section>
 
       <!-- 4. Live Circuit Diagnostics -->
-      <section class="panel-section">
+      <section class="panel-section" data-mpanel="diag">
         <h2 class="panel-section__title">迴路與平衡即時判定</h2>
         <ul class="check-list">
           <li>
@@ -135,6 +149,9 @@
       }
       resizeRenderer();
       window.addEventListener('resize', resizeRenderer);
+      if (window.ResizeObserver) {
+        new ResizeObserver(resizeRenderer).observe(canvasWrap);
+      }
 
       // ==================== Studio Lighting (Dark Minimal) ====================
       scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
@@ -589,6 +606,9 @@
       const chkMagnet = document.getElementById('chkMagnet');
       const chkClosed = document.getElementById('chkClosed');
       const chkSym = document.getElementById('chkSym');
+      const mChkTop = document.getElementById('mChkTop');
+      const mChkMag = document.getElementById('mChkMag');
+      const mChkClosed = document.getElementById('mChkClosed');
 
       function polylinesTouch(ptsA, ptsB, threshold) {
         for (let i = 0; i < ptsA.length; i++) {
@@ -666,6 +686,19 @@
         chkSym.textContent = !hasWire ? '尚未繪製' : (isSym ? '自動對稱' : '單側手繪');
         chkSym.className = isSym ? 'check-badge is-ok' : 'check-badge';
         topRingGroup.visible = canSpin;
+
+        if (mChkTop) {
+          mChkTop.textContent = topOk ? '正極 ✓' : '正極 ✕';
+          mChkTop.className = topOk ? 'is-ok' : '';
+        }
+        if (mChkMag) {
+          mChkMag.textContent = magOk ? '磁鐵 ✓' : '磁鐵 ✕';
+          mChkMag.className = magOk ? 'is-ok' : '';
+        }
+        if (mChkClosed) {
+          mChkClosed.textContent = !hasWire ? '待繪製' : (closedCircuit ? '閉合迴路 ✓' : '斷路 ✕');
+          mChkClosed.className = closedCircuit ? 'is-ok' : '';
+        }
       }
 
       // ==================== UI Controls ====================
@@ -864,6 +897,30 @@
         camState.targetRadius = Math.max(5.4, Math.min(14.5, camState.targetRadius + e.deltaY * 0.005));
       }, { passive: false });
 
+      // ==================== Mobile Dock Tabs & View Helpers ====================
+      const mobileTabs = document.querySelectorAll('.mobile-tab');
+      const mobilePanels = document.querySelectorAll('.panel-section[data-mpanel]');
+      function setMobileTab(tabName) {
+        mobileTabs.forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.mtab === tabName ? 'true' : 'false');
+        });
+        mobilePanels.forEach((sec) => {
+          sec.classList.toggle('is-mactive', sec.dataset.mpanel === tabName);
+        });
+      }
+      mobileTabs.forEach((btn) => {
+        btn.addEventListener('click', () => setMobileTab(btn.dataset.mtab));
+      });
+
+      function goTopView() {
+        mode = 'orbit';
+        camState.targetYaw = 0;
+        camState.targetPitch = 1.38;
+        camState.targetRadius = 9.0;
+        symLineMat.opacity = 0.2;
+        updateUI();
+      }
+
       // ==================== Button Listeners ====================
       modeOrbitBtn.addEventListener('click', () => setMode('orbit'));
       modeDrawBtn.addEventListener('click', () => {
@@ -872,15 +929,13 @@
         wireGroup.rotation.y = 0;
         rebuildWireMeshes();
         setMode('draw');
+        setMobileTab('draw');
       });
-      viewTopBtn.addEventListener('click', () => {
-        mode = 'orbit';
-        camState.targetYaw = 0;
-        camState.targetPitch = 1.38;
-        camState.targetRadius = 9.0;
-        symLineMat.opacity = 0.2;
-        updateUI();
-      });
+      viewTopBtn.addEventListener('click', goTopView);
+      const viewTopBtnMobile = document.getElementById('viewTopBtnMobile');
+      if (viewTopBtnMobile) viewTopBtnMobile.addEventListener('click', goTopView);
+      const resetViewBtnMobile = document.getElementById('resetViewBtnMobile');
+      if (resetViewBtnMobile) resetViewBtnMobile.addEventListener('click', () => setMode('orbit'));
 
       spinToggleBtn.addEventListener('click', () => {
         if (!circuitStatus.canSpin) return;
@@ -895,6 +950,7 @@
         wireGroup.rotation.y = 0;
         rebuildWireMeshes();
         setMode('draw');
+        setMobileTab('draw');
       });
 
       symmetryBtn.addEventListener('click', () => {
