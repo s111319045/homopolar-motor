@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>3D 單極馬達銅線手繪模擬器｜深色極簡互動實驗室</title>
   <meta name="description" content="深色極簡風格 3D 單極馬達互動模擬器，支援沿中央對稱線手繪自訂 1 mm 銅線形狀，即時生成立體銅管並可 360 度旋轉視角觀察電磁受力與旋轉。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,13 +27,13 @@
     <section class="stage-card" aria-label="3D 單極馬達互動畫布">
       <div class="stage-card__top">
         <div class="btn-row" role="group" aria-label="操作模式與視角">
-          <button class="btn" type="button" id="modeOrbitBtn" aria-pressed="true">3D 視角旋轉</button>
-          <button class="btn" type="button" id="modeDrawBtn" aria-pressed="false">手繪銅線模式</button>
-          <button class="btn" type="button" id="viewTopBtn">俯視轉向</button>
+          <button class="btn" type="button" id="modeOrbitBtn" aria-pressed="true">3D 視角</button>
+          <button class="btn" type="button" id="modeDrawBtn" aria-pressed="false">手繪銅線</button>
+          <button class="btn" type="button" id="viewTopBtn">俯視</button>
         </div>
         <div class="btn-row">
-          <button class="btn btn--primary" type="button" id="spinToggleBtn">暫停旋轉</button>
-          <button class="btn" type="button" id="clearWireBtn">清除重畫</button>
+          <button class="btn btn--primary" type="button" id="spinToggleBtn">暫停</button>
+          <button class="btn" type="button" id="clearWireBtn">重畫</button>
         </div>
       </div>
 
@@ -42,8 +42,8 @@
       </div>
 
       <div class="stage-card__caption">
-        <span id="modeHint">3D 視角：滑鼠拖曳可 360° 旋轉鏡頭、滾輪縮放；切換「手繪銅線模式」即可畫出自己的銅線。</span>
-        <span id="symmetryReadout">自動左右對稱：已開啟</span>
+        <span id="modeHint">拖曳可 360° 旋轉視角、雙指或滾輪縮放；切到「手繪銅線」即可畫出自己的形狀</span>
+        <span id="symmetryReadout">對稱：開啟</span>
       </div>
     </section>
 
@@ -51,17 +51,17 @@
     <aside class="panel" aria-label="銅線繪製與物理控制面板">
       <!-- 1. Drawing Controls -->
       <section class="panel-section">
-        <h2 class="panel-section__title">銅線手繪與對稱工具</h2>
-        <p class="panel-section__hint">切到「手繪銅線模式」後，只需沿中央虛線畫單側，系統會即時生成左右對稱的 3D 立體銅線。</p>
+        <h2 class="panel-section__title">手繪與對稱</h2>
+        <p class="panel-section__hint">切到「手繪銅線」後沿中央虛線畫單側，系統即時鏡像生成 3D 銅線。</p>
         <div class="btn-grid">
-          <button class="btn" type="button" id="symmetryBtn" aria-pressed="true">自動左右對稱：開</button>
-          <button class="btn" type="button" id="undoBtn">復原上一筆</button>
+          <button class="btn" type="button" id="symmetryBtn" aria-pressed="true">對稱：開</button>
+          <button class="btn" type="button" id="undoBtn">復原</button>
         </div>
       </section>
 
       <!-- 2. Presets -->
       <section class="panel-section">
-        <h2 class="panel-section__title">經典 3D 銅線造型範本</h2>
+        <h2 class="panel-section__title">銅線造型範本</h2>
         <div class="btn-grid">
           <button class="btn" type="button" data-preset="heart">經典圓形</button>
           <button class="btn" type="button" data-preset="rect">簡約方形</button>
@@ -72,12 +72,12 @@
 
       <!-- 3. Physics Variables -->
       <section class="panel-section">
-        <h2 class="panel-section__title">實驗變因與 3D 向量</h2>
+        <h2 class="panel-section__title">變因與 3D 向量</h2>
         <div class="btn-grid">
-          <button class="btn" type="button" id="flipMagnetBtn" aria-pressed="false">翻轉磁鐵（N 上）</button>
-          <button class="btn" type="button" id="flipBatteryBtn" aria-pressed="false">反轉電池（+ 上）</button>
-          <button class="btn" type="button" id="magnetCountBtn">磁鐵數量：2 顆</button>
-          <button class="btn" type="button" id="vectorsBtn" aria-pressed="false">顯示 3D 向量（I / B / F）</button>
+          <button class="btn" type="button" id="flipMagnetBtn" aria-pressed="false">磁鐵：N 上</button>
+          <button class="btn" type="button" id="flipBatteryBtn" aria-pressed="false">電池：+ 上</button>
+          <button class="btn" type="button" id="magnetCountBtn">磁鐵：2 顆</button>
+          <button class="btn" type="button" id="vectorsBtn" aria-pressed="false">3D 向量</button>
         </div>
       </section>
 
@@ -720,31 +720,39 @@
         canvasWrap.classList.toggle('is-spinning', mode === 'orbit');
 
         modeHint.textContent = mode === 'draw'
-          ? '手繪模式：從電池正極往左或右畫到磁鐵側面，系統會沿中央對稱線即時生成 3D 對稱銅線。'
-          : '3D 視角：滑鼠拖曳可 360° 旋轉鏡頭、滾輪縮放；切到「手繪銅線模式」即可畫自己的形狀。';
+          ? '手繪模式：從電池正極往左或右畫到磁鐵側面，系統會即時鏡像生成 3D 銅線'
+          : '拖曳可 360° 旋轉視角、雙指或滾輪縮放；切到「手繪銅線」即可畫出自己的形狀';
 
-        spinToggleBtn.textContent = isSpinning ? '暫停旋轉' : '啟動旋轉';
+        spinToggleBtn.textContent = isSpinning ? '暫停' : '啟動';
         spinToggleBtn.disabled = !circuitStatus.canSpin;
 
-        symmetryBtn.textContent = autoSymmetry ? '自動左右對稱：開' : '自動左右對稱：關';
+        symmetryBtn.textContent = autoSymmetry ? '對稱：開' : '對稱：關';
         symmetryBtn.setAttribute('aria-pressed', autoSymmetry ? 'true' : 'false');
-        symmetryReadout.textContent = autoSymmetry ? '自動左右對稱：已開啟' : '自動左右對稱：單側自由繪製';
+        symmetryReadout.textContent = autoSymmetry ? '對稱：開啟' : '對稱：關閉';
 
-        flipMagnetBtn.textContent = magnetNUp ? '翻轉磁鐵（N 上）' : '翻轉磁鐵（S 上）';
+        flipMagnetBtn.textContent = magnetNUp ? '磁鐵：N 上' : '磁鐵：S 上';
         flipMagnetBtn.setAttribute('aria-pressed', magnetNUp ? 'false' : 'true');
 
-        flipBatteryBtn.textContent = batteryPosUp ? '反轉電池（+ 上）' : '反轉電池（− 上）';
+        flipBatteryBtn.textContent = batteryPosUp ? '電池：+ 上' : '電池：− 上';
         flipBatteryBtn.setAttribute('aria-pressed', batteryPosUp ? 'false' : 'true');
 
-        magnetCountBtn.textContent = '磁鐵數量：' + magnetCount + ' 顆';
+        magnetCountBtn.textContent = '磁鐵：' + magnetCount + ' 顆';
         vectorsBtn.setAttribute('aria-pressed', showVectors ? 'true' : 'false');
         undoBtn.disabled = strokes.length === 0;
       }
 
-      // ==================== Pointer Handling (Orbit + 3D Plane Drawing) ====================
+      // ==================== Pointer Handling (Orbit + Pinch Zoom + 3D Plane Drawing) ====================
       const raycaster = new THREE.Raycaster();
       const drawPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      const activePointers = new Map();
+      let lastPinchDist = null;
       let lastPointer = { x: 0, y: 0 };
+
+      function getPinchDistance() {
+        const pts = Array.from(activePointers.values());
+        if (pts.length < 2) return null;
+        return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
 
       function screenToDrawPlane(evt) {
         const rect = canvas.getBoundingClientRect();
@@ -775,12 +783,16 @@
 
       canvas.addEventListener('pointerdown', (e) => {
         canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         lastPointer = { x: e.clientX, y: e.clientY };
 
+        if (activePointers.size === 2) {
+          lastPinchDist = getPinchDistance();
+          isDragging = false;
+          return;
+        }
+
         if (mode === 'draw') {
-          if (strokes.length === 1 && !isDrawing && circuitStatus.canSpin && wireGroup.rotation.y === 0) {
-            // Keep allowing multi-stroke unless user clears, or start fresh if drawing from scratch
-          }
           isDrawing = true;
           isSpinning = false;
           wireGroup.rotation.y = 0;
@@ -795,6 +807,21 @@
       });
 
       canvas.addEventListener('pointermove', (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Two-finger pinch-to-zoom on touchscreens
+        if (activePointers.size === 2) {
+          const dist = getPinchDistance();
+          if (lastPinchDist !== null && dist !== null) {
+            const delta = lastPinchDist - dist;
+            camState.targetRadius = Math.max(5.4, Math.min(14.5, camState.targetRadius + delta * 0.025));
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
         if (mode === 'draw' && isDrawing && currentStroke) {
           const pt = screenToDrawPlane(e);
           const last = currentStroke.points[currentStroke.points.length - 1];
@@ -811,8 +838,10 @@
         }
       });
 
-      function endPointer() {
-        if (isDrawing) {
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (isDrawing && activePointers.size === 0) {
           isDrawing = false;
           currentStroke = null;
           rebuildWireMeshes();
@@ -824,7 +853,7 @@
           }
           updateUI();
         }
-        isDragging = false;
+        if (activePointers.size === 0) isDragging = false;
       }
 
       canvas.addEventListener('pointerup', endPointer);
